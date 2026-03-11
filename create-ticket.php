@@ -1,11 +1,9 @@
 <?php 
-// 1. CONNEXION À LA BDD
 require_once 'db.php'; 
 
 $success_message = false;
 $error_message = "";
 
-// 2. RÉCUPÉRATION DES PROJETS POUR LE MENU DÉROULANT
 try {
     $queryProjets = $pdo->query("SELECT id, nom FROM projets ORDER BY nom ASC");
     $projets = $queryProjets->fetchAll(PDO::FETCH_ASSOC);
@@ -13,19 +11,17 @@ try {
     $error_message = "Erreur lors du chargement des projets : " . $e->getMessage();
 }
 
-// 3. LOGIQUE DE TRAITEMENT DU FORMULAIRE
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $titre = trim($_POST['titre'] ?? '');
     $projetId = $_POST['projet'] ?? ''; 
     $description = $_POST['description'] ?? '';
     $type = $_POST['type'] ?? 'inclus';
     $priorite = $_POST['priorite'] ?? 'moyenne';
-    $temps_estime = $_POST['temps_estime'] ?? 0; // On récupère le temps
+    $temps_estime = $_POST['temps_estime'] ?? 0; 
 
-    // Validation : le titre et le projet sont obligatoires
+
     if (!empty($titre) && !empty($projetId)) {
         try {
-            // REQUÊTE PRÉPARÉE : Ajout de temps_estime dans les colonnes et les valeurs
             $sql = "INSERT INTO tickets (projet_id, titre, description, statut, priorite, type, temps_estime) 
                     VALUES (:pid, :titre, :descr, 'Nouveau', :prio, :type, :temps)";
             

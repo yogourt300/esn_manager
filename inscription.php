@@ -1,97 +1,109 @@
-<?php 
-// 1. LOGIQUE DE TRAITEMENT SERVEUR
-require_once 'data.php'; 
+<?php
+require_once 'db.php';
 
-$error_message = "";
-$success_message = false;
+$message = ""; 
 
-// On vérifie si le formulaire est envoyé en POST
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $nom = $_POST['nom'] ?? '';
     $email = $_POST['email'] ?? '';
     $role = $_POST['role'] ?? '';
     $mdp = $_POST['mdp'] ?? '';
 
-    // Validation minimale côté serveur
-    if (strlen($nom) >= 3 && filter_var($email, FILTER_VALIDATE_EMAIL) && !empty($role) && strlen($mdp) >= 8) {
-        $success_message = true;
-        // Simulation de création de compte : on redirige après un court délai ou directement
-        // Pour le TP, on utilise la redirection PHP
-        header('Location: login.php?registered=success');
-        exit();
-    } else {
-        $error_message = "Veuillez remplir tous les champs correctement.";
+    // La Regex : 8 car., 1 Maj, 1 Chiffre, 1 Spécial
+    $regex = "/^(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&]).{8,}$/";
+
+    if (!empty($nom) && filter_var($email, FILTER_VALIDATE_EMAIL) && preg_match($regex, $mdp)) {
+        
+        $hash = password_hash($mdp, PASSWORD_DEFAULT);
+        $stmt = $pdo->prepare("INSERT INTO utilisateurs (nom, email, role, password) VALUES (?, ?, ?, ?)");
+        
+        if ($stmt->execute([$nom, $email, $role, $hash])) {
+            $message = "<p style='color:#28a745; font-weight:bold;'>✅ Compte créé avec succès ! <a href='login.php'>Se connecter</a></p>";
+        } else {
+            $message = "<p style='color:#dc3545;'>❌ Erreur : Email déjà utilisé ou problème serveur.</p>";
+        }
     }
 }
 ?>
 <!DOCTYPE html>
 <html lang="fr">
-    <head>
-        <meta charset="UTF-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>Inscription - ESN Manager</title>
-        <link rel="stylesheet" href="tp1.css"> 
-    </head>
-    <body class="login-page">
-        <form id="registerForm" method="POST" action="inscription.php" style="display: flex; flex-direction: column; gap: 5px;">
-            <h1 style="margin-top: 50px;">Inscription</h1>
-            
-            <?php if (!empty($error_message)): ?>
-                <div class="error" style="text-align: center; margin-bottom: 10px;">
-                    <?php echo htmlspecialchars($error_message); ?>
-                </div>
-            <?php endif; ?>
+<head>
+    <meta charset="UTF-8">
+    <title>Inscription - ESN Manager</title>
+    <link rel="stylesheet" href="tp1.css">
+    <style>
+        /* Centrage parfait de la page */
+        body {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            background-color: #f4f7f6;
+            font-family: sans-serif;
+        }
+        #monForm {
+            background: white;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            width: 100%;
+            max-width: 400px;
+        }
+        .form-group { margin-bottom: 15px; }
+        .form-group label { display: block; margin-bottom: 5px; font-weight: bold; }
+        .form-group input, .form-group select { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; }
+        .error-hint { color: #dc3545; font-size: 0.85em; display: none; margin-top: 5px; font-weight: bold; }
+        button { width: 100%; padding: 12px; background: #007bff; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 16px; }
+        button:hover { background: #0056b3; }
+        h1 { text-align: center; color: #333; }
+    </style>
+</head>
+<body>
 
-            <div class="form-group">
-                <label for="nom">Identifiant</label>
-                <input type="text" id="nom" name="nom" placeholder="Identifiant" 
-                       value="<?php echo htmlspecialchars($_POST['nom'] ?? ''); ?>">
-                <span id="nom_error" class="titanic error">⚠ 3 caractères minimum</span>
-            </div>
+    <form id="monForm" method="POST" action="inscription.php" novalidate>
+        <h1>Inscription</h1>
 
-            <div class="form-group">
-                <label for="email">Email professionnel</label>
-                <input type="email" id="email" name="email" placeholder="email@esn.fr" 
-                       value="<?php echo htmlspecialchars($_POST['email'] ?? ''); ?>">
-                <span id="email_error" class="titanic error">⚠ Email invalide (min 5 car. et @)</span>
-            </div>
+        <?php echo $message; ?>
 
-            <div class="form-group">
-                <label for="role">Vous êtes :</label>
-                <select id="role" name="role" style="width: 100%; padding: 10px;">
-                    <option value="">-- Sélectionner un role --</option>
-                    <option value="client" <?php echo (isset($_POST['role']) && $_POST['role'] === 'client') ? 'selected' : ''; ?>>Client</option>
-                    <option value="collab" <?php echo (isset($_POST['role']) && $_POST['role'] === 'collab') ? 'selected' : ''; ?>>Collaborateur</option>
-                    <option value="admin" <?php echo (isset($_POST['role']) && $_POST['role'] === 'admin') ? 'selected' : ''; ?>>Administrateur</option>
-                </select>
-                <span id="role_error" class="titanic error">⚠ Veuillez choisir un rôle</span>
-            </div>
+        <div class="form-group">
+            <label>Nom d'utilisateur</label>
+            <input type="text" id="nom" name="nom" placeholder="Ex: Jean Dupont">
+            <span id="err_nom" class="error-hint">⚠ 3 caractères minimum</span>
+        </div>
 
-            <div class="form-group">
-                <label for="new-mdp">Mot de passe</label>
-                <input type="password" id="new-mdp" name="mdp" placeholder="********">
-                <span id="mdp_error" class="titanic error">⚠ 8 car., 1 Maj, 1 Chiffre, 1 Spécial</span>
-            </div>
+        <div class="form-group">
+            <label>Email professionnel</label>
+            <input type="email" id="email" name="email" placeholder="nom@entreprise.fr">
+            <span id="err_email" class="error-hint">⚠ Email invalide</span>
+        </div>
 
-            <div class="form-group">
-                <label for="confirm-mdp">Confirmer le mot de passe</label>
-                <input type="password" id="confirm-mdp" name="confirm-mdp" placeholder="********">
-                <span id="confirm_error" class="titanic error">⚠ Les mots de passe ne correspondent pas</span>
-            </div>
+        <div class="form-group">
+            <label>Rôle</label>
+            <select name="role" id="role">
+                <option value="collab">Collaborateur</option>
+                <option value="client">Client</option>
+                <option value="admin">Administrateur</option>
+            </select>
+        </div>
 
-            <button type="submit" id="submit-btn" style="margin-top: 15px; padding: 12px; cursor: pointer; font-weight: bold;">
-                Créer mon compte
-            </button>
+        <div class="form-group">
+            <label>Mot de passe</label>
+            <input type="password" id="mdp" name="mdp" placeholder="********">
+            <span id="err_mdp" class="error-hint">⚠ 8 car., 1 Maj, 1 Chiffre, 1 Spécial</span>
+        </div>
 
-            <div id="success" class="<?php echo $success_message ? '' : 'titanic'; ?>" style="margin-top: 10px; background: #28a745; color: white; padding: 12px; border-radius: 4px; text-align: center; font-weight: bold;">
-                Compte créé avec succès ! Redirection...
-            </div>
-            
-            <div class="form-footer">
-                <p>Déjà inscrit ? <a href="login.php">Se connecter</a></p>
-            </div>
-        </form>
+        <div class="form-group">
+            <label>Confirmation</label>
+            <input type="password" id="confirm" placeholder="********">
+            <span id="err_confirm" class="error-hint">⚠ Les mots de passe sont différents</span>
+        </div>
 
-        <script src="inscription.js"></script>
-    </body>
+        <button type="submit">Créer le compte</button>
+        
+        <p style="text-align:center; margin-top:15px;"><a href="login.php">Retour à la connexion</a></p>
+    </form>
+
+    <script src="inscription.js"></script>
+</body>
 </html>
